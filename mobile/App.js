@@ -1,3 +1,6 @@
+import {Review,Reveal,Journal} from './src/Collection'
+import {add,key as modelKey} from './src/collection.mjs'
+import {clearLocalPhotos} from './src/photos'
 import { HomeScreen, LineIcon } from "./src/PremiumUI";
 import { AdsPanel } from "./src/AdsPanel";
 import { keepPhoto } from "./src/photos";
@@ -187,6 +190,7 @@ function CarCard({ car, onPress, size = "sm" }) {
         ) : (
           <Text style={{ fontSize: size === "lg" ? 56 : 36 }}>🚗</Text>
         )}
+        {r.stars>=3&&<View pointerEvents="none" style={{position:"absolute",right:0,bottom:0,flexDirection:"row"}}>{["#5ceaff","#e6aaff","#fff3a7"].map(color=><View key={color} style={{width:10,height:22,transform:[{skewX:"-20deg"}],backgroundColor:color}}/>)}</View>}
         {dup && (
           <View
             style={{
@@ -574,7 +578,7 @@ function ChallengePopup({ challenge, onClose }) {
   );
 }
 
-function ScannerScreen({
+function ScannerScreen({ garage,
   onCarFound,
   fuel,
   isPremium,
@@ -633,7 +637,7 @@ function ScannerScreen({
 
       // Native processing preserves orientation on Android.
       const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.5,
+        quality: 0.8,
         skipProcessing: false,
       });
       if (!photo?.uri) throw new Error("Aucune photo retournée par la caméra");
@@ -642,9 +646,9 @@ function ScannerScreen({
 
       const resized = await ImageManipulator.manipulateAsync(
         photo.uri,
-        [{ resize: { width: 640 } }],
+        [{ resize: { width: 960 } }],
         {
-          compress: 0.6,
+          compress: 0.75,
           format: ImageManipulator.SaveFormat.JPEG,
           base64: true,
         },
@@ -662,9 +666,7 @@ function ScannerScreen({
       const card = {
         ...raw,
         rarity,
-        imageUri: await keepPhoto(resized.uri, resized.base64).catch(
-          () => resized.uri,
-        ),
+        imageUri: resized.uri,
         id: uid(),
         scannedAt: Date.now(),
         count: 1,
@@ -868,14 +870,14 @@ function ScannerScreen({
             {r.emoji} {r.label} découvert !
           </Text>
           <Text style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>
-            {result.confidence}% confiance · +{r.score} pts
+            {result.confidence}% confiance · {r.score} pts si nouvelle carte IA
           </Text>
         </View>
         <View accessibilityLiveRegion="polite" style={{padding: 14, borderRadius: 12, backgroundColor: C.panel, marginBottom: 16}}>
           <Text style={{color: C.accent, fontSize: 18, fontWeight: "800", textAlign: "center"}}>{isPremium ? "Scans illimités" : `${fuel} crédit${fuel === 1 ? "" : "s"} restant${fuel === 1 ? "" : "s"}`}</Text>
           {!isPremium && <Text style={{color: C.muted, fontSize: 14, textAlign: "center", marginTop: 6}}>1 crédit utilisé pour cette photo{DEMO_MODE ? " · Démonstration" : ""}</Text>}
         </View>
-        <CarCard car={result} size="lg" />
+        <Reveal foil={r.stars>=3}><CarCard car={result} size="lg" /></Reveal>
         {result.fun_fact && (
           <View
             style={{
@@ -903,18 +905,14 @@ function ScannerScreen({
             </Text>
           </View>
         )}
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 20 }}>
-          <Btn label="Annuler" onPress={reset} outline color="#666" flex={1} />
-          <Btn
-            label="➕ Ajouter au garage"
-            onPress={() => {
-              onCarFound(result);
-              reset();
-            }}
-            color={r.color}
-            flex={2}
-          />
-        </View>
+        <Review car={result} garage={garage} cancel={reset} save={async (next,changed,dup)=>{
+         try{
+          const card=changed?{id:next.id,scannedAt:next.scannedAt,count:1,make:next.make,model:next.model,year:next.year,category:'Fiche corrigée',rarity:RARITIES.COMMON,corrected:true}:next
+          const imageUri=dup?.imageUri||!next.imageUri?null:Platform.OS==='web'?next.imageUri:await keepPhoto(next.imageUri,'').catch(()=>next.imageUri)
+          await onCarFound({...card,imageUri})
+          reset()
+         }catch{Alert.alert('Enregistrement impossible','Vérifie le stockage disponible.')}
+        }}/>
       </ScrollView>
     );
   }
@@ -1227,6 +1225,7 @@ function GarageScreen({ player }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        <Journal player={player}/>
         <View style={{ alignItems: "flex-start", marginBottom: 20 }}>
           <Text
             style={{
@@ -2026,14 +2025,9 @@ function AppInner() {
   const addCar = async (car) => {
     if (!player || player.accountId !== accountRef.current) return;
     const owner = accountRef.current;
-    const dup = player.garage.find(
-      (c) => c.make === car.make && c.model === car.model,
-    );
-    const newGarage = dup
-      ? player.garage.map((c) =>
-          c.id === dup.id ? { ...c, count: (c.count || 1) + 1 } : c,
-        )
-      : [car, ...player.garage];
+    const dup=player.garage.find(c=>modelKey(c)===modelKey(car))
+    const newGarage=add(player.garage,car)
+    const history=[{id:car.id,at:car.scannedAt,label:car.make+' '+car.model,dup:!!dup},...(player.history||[])].slice(0,100)
 
     // Vérifie TOUS les défis automatiquement — aucune activation manuelle requise
     let newCompletions = [...(player.completions || [])];
@@ -2042,7 +2036,7 @@ function AppInner() {
       const alreadyDone = newCompletions.some(
         (c) => c.challengeId === ch.id && isStillLocked(c, ch.freq),
       );
-      const matches = carMatchesChallenge(car, ch);
+      const matches = !car.corrected && carMatchesChallenge(car, ch);
       if (!alreadyDone && matches) {
         newCompletions.push({
           challengeId: ch.id,
@@ -2058,7 +2052,7 @@ function AppInner() {
 
     await persist({
       ...player,
-      garage: newGarage,
+      garage: newGarage, history,
       completions: newCompletions,
     });
     if (owner !== accountRef.current) return;
@@ -2247,7 +2241,7 @@ function AppInner() {
           </View>
         )}
         {tab === "scan" && (DEMO_MODE || accountState === "connected") && (
-          <ScannerScreen
+          <ScannerScreen garage={player.garage}
             onCarFound={addCar}
             fuel={fuel}
             isPremium={entitlements.isPremium}

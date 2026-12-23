@@ -166,6 +166,11 @@ export function createApplication({
       }
       const token = req.headers.authorization?.replace(/^Bearer /, "") || "";
       const id = await store.authenticate(token);
+      if(path==='/duel'&&req.method==='POST'&&store.rpc){
+        rateLimit('duel:'+id,40,60000);
+        if(!['state','invite','accept','cancel'].includes(body.action)||typeof body.target!=='string'||body.target.length>40)throw fail(400,'Défi invalide.');
+        return send(200,await store.rpc(body.action,{id,target:body.target},'cardrive_duel'));
+      }
       if(path==='/backup'&&req.method==='POST'){
         rateLimit('backup:'+id,20,60000);
         return send(200,await backup(store,id,body));
