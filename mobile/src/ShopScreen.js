@@ -1,3 +1,4 @@
+import {Vault,Recovery} from './Vault';
 import { clearLocalPhotos } from "./photos";
 import { loadPlayer, clearLocalPlayer } from "./playerStore";
 import { AdsPanel } from "./AdsPanel";
@@ -25,7 +26,7 @@ const money = (product) =>
     currency: product.currency,
   }).format(product.amount / 100);
 
-export function ShopScreen({ entitlements, onRefresh, initialMode = "register", onAuthenticated, accountOnly = false, onDeleted, onSessionEnded }) {
+export function ShopScreen({ player, restore, entitlements, onRefresh, initialMode = "register", onAuthenticated, accountOnly = false, onDeleted, onSessionEnded }) {
   const [deleting, setDeleting] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -125,7 +126,8 @@ export function ShopScreen({ entitlements, onRefresh, initialMode = "register", 
         </Text>
         {connected ? (
           <>
-            <Text style={styles.text}>{entitlements.email}</Text>
+            <Text style={styles.text}>{entitlements.email.replace(/^(.).*@/,'$1•••@')}</Text>
+            {player&&!DEMO_MODE&&<Vault key={player.accountId} player={player} restore={restore}/>}
             <Text style={styles.balance}>
               {entitlements.isPremium
                 ? "👑 CarDrive Pass actif"
@@ -238,6 +240,9 @@ export function ShopScreen({ entitlements, onRefresh, initialMode = "register", 
               autoCapitalize="none"
               autoComplete={register ? "new-password" : "current-password"}
             />
+            <Text style={styles.text}>Ton e-mail identifie ton compte. Le serveur conserve une empreinte de ton mot de passe.</Text>
+            <Text accessibilityRole="link" style={{color:'#F4C95D',paddingVertical:12}} onPress={()=>Linking.openURL('https://cardrive.kiki2823.chatgpt.site/confidentialite.html')}>Politique de confidentialité</Text>
+            {!register&&!DEMO_MODE&&<Recovery email={email} clear={()=>setPassword('')}/>}
             <Action
               label={register ? "Créer mon compte" : "Me connecter"}
               disabled={busy || !email || password.length < 12}
@@ -247,7 +252,7 @@ export function ShopScreen({ entitlements, onRefresh, initialMode = "register", 
               label={register ? "J’ai déjà un compte" : "Créer un compte"}
               secondary
               disabled={busy}
-              onPress={() => setRegister(!register)}
+              onPress={() => {setPassword("");setRegister(!register)}}
             />
           </>
         )}

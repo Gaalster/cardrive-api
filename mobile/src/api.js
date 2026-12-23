@@ -30,7 +30,7 @@ export async function setToken(token) {
 
 export async function api(path, body) {
   if (DEMO_MODE) return demoApi(path, body);
-  if (!BASE_URL) throw new Error("Serveur à configurer");
+  if (!/^https:\/\/[^/]+$/.test(BASE_URL)) throw new Error("Serveur à configurer");
   const version = sessionVersion;
   const token = await getToken();
   const controller = new AbortController();

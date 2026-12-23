@@ -1,3 +1,4 @@
+import {backup,recover} from './v04.mjs';
 import {createSupabaseStore} from "./supabase-store.mjs";
 import {createPrivacy, privacyPortal, portalScript, adminPortal, adminScript} from "./privacy.mjs";
 import http from "node:http";
@@ -159,8 +160,16 @@ export function createApplication({
         return send(201,await privacy.createTicket(body));
       }
       if (req.method === 'POST' && path === '/support/read') return send(200,await privacy.readTicket(body));
+      if(path==='/auth/recover'&&req.method==='POST'){
+        rateLimit('recovery:'+req.socket.remoteAddress,20,900000);
+        return send(200,await recover(store,body,rateLimit));
+      }
       const token = req.headers.authorization?.replace(/^Bearer /, "") || "";
       const id = await store.authenticate(token);
+      if(path==='/backup'&&req.method==='POST'){
+        rateLimit('backup:'+id,20,60000);
+        return send(200,await backup(store,id,body));
+      }
       if (path === '/community' && ['GET','POST'].includes(req.method)) {
         if (!store.community) throw fail(503,'Communauté indisponible.');
         rateLimit(`community:${id}`,60,60000);

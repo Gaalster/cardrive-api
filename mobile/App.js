@@ -746,7 +746,7 @@ function ScannerScreen({
         <Text style={s2.permSub}>
           {DEMO_MODE
             ? "La caméra est testée localement. La photo ne sera pas analysée et le modèle sera fictif."
-            : "La photo est transmise à notre serveur et au service IA pour identifier le véhicule."}
+            : "La photo est transmise à notre serveur et à Anthropic pour identifier le véhicule."}
         </Text>
         <TouchableOpacity style={s2.permBtn} onPress={() => permission?.canAskAgain === false ? Linking.openSettings() : requestPermission()}>
           <Text style={[s2.permBtnText, { color: C.accent }]}>
@@ -2232,7 +2232,7 @@ function AppInner() {
       {/* Screens */}
       <View style={{ flex: 1 }}>
         {tab === "home" && <HomeScreen player={player} entitlements={entitlements} connected={accountState === "connected" || DEMO_MODE} onScan={() => setTab("scan")} onAccount={() => setTab("account")} onGarage={() => setTab("garage")} renderCard={(car) => <CarCard car={car} size="lg" onPress={() => setTab("garage")} />} />}
-        {tab === "account" && <ShopScreen onSessionEnded={endSession} onDeleted={() => {setPlayer(null);setTab("home");}} key={authMode} accountOnly initialMode={authMode} entitlements={entitlements} onRefresh={refreshAccount} />}
+        {tab === "account" && <ShopScreen player={player} restore={async next=>{if(playerRef.current!==player && playerRef.current?.garage!==player.garage)throw Error("Garage modifié.");await savePlayer(next);if(accountRef.current===next.accountId){playerRef.current=next;setPlayer(next)}}} onSessionEnded={endSession} onDeleted={() => {setPlayer(null);setTab("home");}} key={authMode} accountOnly initialMode={authMode} entitlements={entitlements} onRefresh={refreshAccount} />}
 
         {tab === "scan" && !DEMO_MODE && accountState !== "connected" && (
           <View style={{flex:1,justifyContent:"center",padding:28,backgroundColor:C.bg,gap:18}}>
