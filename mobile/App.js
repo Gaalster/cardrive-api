@@ -1,3 +1,5 @@
+import {Reminder} from './src/Reminder'
+import {dailyReward} from './src/series.mjs'
 import {Review,Reveal,Journal} from './src/Collection'
 import {add,key as modelKey} from './src/collection.mjs'
 import {clearLocalPhotos} from './src/photos'
@@ -1379,12 +1381,14 @@ function ChallengeScreen({ player, onToggle }) {
     completions.filter((c) => c.challengeId === ch.id).length;
 
   const bs = bonusScore(completions);
+  const completedCount = completions.filter(c=>c.challengeId!=="firstScan").length;
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: C.bg }}
       contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
     >
+      <Reminder completions={completions}/>
       <View style={{ alignItems: "flex-start", marginBottom: 20 }}>
         <Text
           style={{
@@ -1427,8 +1431,8 @@ function ChallengeScreen({ player, onToggle }) {
             +{bs.toLocaleString()} pts
           </Text>
           <Text style={{ fontSize: 11, color: C.muted }}>
-            {completions.length} défi{completions.length !== 1 ? "s" : ""}{" "}
-            complété{completions.length !== 1 ? "s" : ""}
+            {completedCount} défi{completedCount !== 1 ? "s" : ""}{" "}
+            complété{completedCount !== 1 ? "s" : ""}
           </Text>
         </View>
       </View>
@@ -2032,6 +2036,11 @@ function AppInner() {
     // Vérifie TOUS les défis automatiquement — aucune activation manuelle requise
     let newCompletions = [...(player.completions || [])];
     let completed = [];
+    const today = getPeriodStart("daily");
+    const reward = !car.corrected && dailyReward(newCompletions,today);
+    if(reward){
+      newCompletions.push({challengeId:"firstScan",periodStart:today,completedAt:Date.now(),bonusScore:reward.points,streak:reward.count});
+    }
     for (const ch of CHALLENGES) {
       const alreadyDone = newCompletions.some(
         (c) => c.challengeId === ch.id && isStillLocked(c, ch.freq),
@@ -2050,6 +2059,7 @@ function AppInner() {
       }
     }
 
+    if(reward && !completed.length) completed.push({icon:"🔥",label:"Série · Jour "+reward.count,description:"Premier scan du jour",freq:"daily",bonusScore:reward.points});
     await persist({
       ...player,
       garage: newGarage, history,

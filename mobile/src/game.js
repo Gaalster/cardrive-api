@@ -68,6 +68,9 @@ export function computeRarity(world, country) {
    CHALLENGE SYSTEM
 ══════════════════════════════════════════════════ */
 export const CHALLENGES = [
+  {id:"city",label:"En ville",description:"Ajoute une compacte",freq:"daily",bonusScore:70,icon:"🏙️",targetCategory:"Compacte"},
+  {id:"open",label:"À ciel ouvert",description:"Ajoute un cabriolet",freq:"weekly",bonusScore:190,icon:"☀️",targetCategory:"Cabriolet"},
+  {id:"nord",label:"Cap au nord",description:"Ajoute une voiture suédoise",freq:"monthly",bonusScore:350,icon:"🇸🇪",targetOrigin:"Suède"},
   {
     id: "ch1",
     label: "Chasseur de légendes",
