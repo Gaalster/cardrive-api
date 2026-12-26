@@ -1,10 +1,12 @@
+import {Gate} from "./src/Privacy"
+import {requireNativeModule} from "expo"
+import * as Files from "expo-file-system/legacy"
 import {Reminder} from './src/Reminder'
 import {dailyReward} from './src/series.mjs'
 import {Review,Reveal,Journal} from './src/Collection'
 import {add,key as modelKey} from './src/collection.mjs'
 import {clearLocalPhotos} from './src/photos'
 import { HomeScreen, LineIcon } from "./src/PremiumUI";
-import { AdsPanel } from "./src/AdsPanel";
 import { keepPhoto } from "./src/photos";
 import { DEMO_MODE } from "./src/config";
 /**
@@ -631,6 +633,7 @@ function ScannerScreen({ garage,
     if (!cameraRef.current || !cameraReady || shooting.current || (!isPremium && fuel <= 0))
       return;
     shooting.current = true;
+    const temporary=[];
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
         () => {},
@@ -644,6 +647,7 @@ function ScannerScreen({ garage,
       });
       if (!photo?.uri) throw new Error("Aucune photo retournée par la caméra");
       setCameraReady(false);
+      temporary.push(photo.uri);
       setPhase("scanning");
 
       const resized = await ImageManipulator.manipulateAsync(
@@ -652,13 +656,30 @@ function ScannerScreen({ garage,
         {
           compress: 0.75,
           format: ImageManipulator.SaveFormat.JPEG,
-          base64: true,
+          base64: false,
         },
       );
-      if (!resized?.base64) throw new Error("Échec du redimensionnement");
-
-      setUri(resized.uri);
-      const response = await recognizeCar(resized.base64, "image/jpeg");
+      temporary.push(resized.uri)
+      if(Platform.OS!=="android")throw Error("Protection disponible sur Android uniquement.")
+      const masked=await requireNativeModule("CarPrivacy").mask(resized.uri)
+      setUri(masked)
+      setPhase("privacy")
+    } catch {
+      setErrMsg("Masquage indisponible. Aucune image envoyée.")
+      setPhase("error")
+    } finally {
+      await Promise.all(temporary.map(uri=>Files.deleteAsync(uri,{idempotent:true}).catch(()=>{})))
+      shooting.current=false
+      setCapturing(false)
+    }
+  }
+  const submitMasked=async()=>{
+    if(!capturedUri||shooting.current)return
+    shooting.current=true
+    setPhase("scanning")
+    try{
+      const data=await Files.readAsStringAsync(capturedUri,{encoding:Files.EncodingType.Base64})
+      const response=await recognizeCar(data,"image/jpeg")
       const raw = response.car;
       onConsumeFuel(response.entitlements);
       const rarity = computeRarity(
@@ -668,7 +689,7 @@ function ScannerScreen({ garage,
       const card = {
         ...raw,
         rarity,
-        imageUri: resized.uri,
+        imageUri: capturedUri,
         id: uid(),
         scannedAt: Date.now(),
         count: 1,
@@ -681,7 +702,6 @@ function ScannerScreen({ garage,
         Haptics.NotificationFeedbackType.Success,
       ).catch(() => {});
     } catch (e) {
-      console.error("[Scanner] Erreur:", e?.message || e);
       const s = String(e?.message || e);
       let msg = s.includes("CLE_INVALIDE")
         ? "🔑 Clé API invalide."
@@ -712,6 +732,12 @@ function ScannerScreen({ garage,
     setResult(null);
   };
 
+  if(phase==="privacy")return <ScrollView contentContainerStyle={{padding:18,gap:16}}>
+  <Image source={{uri:capturedUri}} style={{width:"100%",height:340}} resizeMode="contain"/>
+  <Text style={{color:C.text,fontSize:16}}>Vérifie que personne, plaque ou information privée ne reste identifiable. En cas de doute, reprends la photo. En confirmant, tu autorises son envoi via Render à Anthropic pour identifier le véhicule, avec traitement possible hors UE et Québec.</Text>
+  <Btn label="Reprendre sans envoyer" onPress={()=>{Files.deleteAsync(capturedUri,{idempotent:true}).catch(()=>{});reset()}}/>
+  <Btn label="Image vérifiée · Envoyer" onPress={submitMasked}/>
+  </ScrollView>
   const canScan = isPremium || fuel > 0;
 
   if (DEMO_MODE && phase === "camera" && !demoCamera)
@@ -2271,7 +2297,6 @@ function AppInner() {
         )}
       </View>
 
-      {!DEMO_MODE && accountState === "connected" && !entitlements.isPremium && tab !== "scan" && <AdsPanel />}
       {/* Bottom nav — respecte la barre de navigation Android et le home indicator iOS */}
       <View
         style={{
@@ -2376,7 +2401,7 @@ function AppInner() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppInner />
+      <Gate><AppInner /></Gate>
     </SafeAreaProvider>
   );
 }

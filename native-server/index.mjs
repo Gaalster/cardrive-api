@@ -77,6 +77,7 @@ export function createApplication({
         return res.end();
       }
       const path = new URL(req.url, "http://localhost").pathname;
+      if (["/play","/checkout","/portal"].includes(path)) throw fail(503,"Transactions suspendues.");
       if (req.method === "GET" && ['/support','/delete-account','/account-tools.js','/support-admin','/support-admin.js'].includes(path)) {
         res.writeHead(200, {'Content-Type':path.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8', 'Referrer-Policy':'no-referrer', 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
         return res.end(path === '/support-admin.js' ? adminScript : path === '/support-admin' ? adminPortal : path.endsWith('.js') ? portalScript : privacyPortal);

@@ -2,7 +2,7 @@
   "expo": {
     "name": "CarDrive TCG",
     "slug": "cardrivetcg",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -15,10 +15,12 @@
         "CAMERA"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "com.google.android.gms.permission.AD_ID"
       ],
       "package": "com.gaalster.cardrivetcg",
-      "versionCode": 1
+      "versionCode": 1,
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -32,17 +34,7 @@
         }
       ],
       "expo-secure-store",
-      "expo-notifications",
-      "expo-iap",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-2258285180527094~7013868935",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
-          "delayAppMeasurementInit": true,
-          "androidSdk": "classic"
-        }
-      ]
+      "expo-notifications"
     ],
     "extra": {
       "eas": {

@@ -1,7 +1,7 @@
+import {Notice,LocalRights} from "./Privacy";
 import {Vault,Recovery} from './Vault';
 import { clearLocalPhotos } from "./photos";
 import { loadPlayer, clearLocalPlayer } from "./playerStore";
-import { AdsPanel } from "./AdsPanel";
 import { DEMO_MODE } from "./config";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -18,8 +18,8 @@ import {
 } from "react-native";
 import { api, setToken } from "./api";
 
-const PlayTest=Platform.OS==='android' && !DEMO_MODE && process.env.EXPO_PUBLIC_PLAY_TEST==='true' ? require('./PlayTest').PlayTest : null;
-const checkoutAllowed = DEMO_MODE || Platform.OS === "web";
+const PlayTest=null;
+const checkoutAllowed = DEMO_MODE;
 const money = (product) =>
   new Intl.NumberFormat("fr-FR", {
     style: "currency",
@@ -128,6 +128,7 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
           <>
             <Text style={styles.text}>{entitlements.email.replace(/^(.).*@/,'$1•••@')}</Text>
             {player&&!DEMO_MODE&&<Vault key={player.accountId} player={player} restore={restore}/>}
+            {player&&!DEMO_MODE&&<LocalRights player={player} restore={restore}/> }
             <Text style={styles.balance}>
               {entitlements.isPremium
                 ? "👑 CarDrive Pass actif"
@@ -265,6 +266,7 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
       )}
       {busy && <ActivityIndicator color="#F4C95D" />}
       {accountOnly && <Action label="Contacter le support" secondary onPress={()=>Linking.openURL("https://cardrive-native.onrender.com/support").catch(()=>setMessage("Impossible d’ouvrir le support."))} />}
+      {accountOnly&&<Notice/>}
       <Action label="Confidentialité" secondary onPress={()=>Linking.openURL('https://cardrive.kiki2823.chatgpt.site/confidentialite.html').catch(()=>setMessage('Impossible d’ouvrir la page.'))} />
       {!accountOnly && <>
       {PlayTest && connected && <PlayTest refresh={onRefresh}/> }
@@ -273,7 +275,6 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
           Les achats dans cette version mobile ne sont pas encore disponibles.
         </Text>
       )}
-      {connected && !entitlements.isPremium && !DEMO_MODE && <AdsPanel reward onRefresh={onRefresh} />}
       {checkoutAllowed && ["payment", "subscription"].map((mode) => (
         <View key={mode}>
           <Text style={styles.section}>
