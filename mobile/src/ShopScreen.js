@@ -13,7 +13,7 @@ import {
   StyleSheet,
   Linking,
   AppState,
-  ActivityIndicator,
+  ActivityIndicator, Alert,
   Platform,
 } from "react-native";
 import { api, setToken } from "./api";
@@ -202,14 +202,16 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
                 <TextInput style={styles.input} value={deleteConfirmation} onChangeText={setDeleteConfirmation} placeholder="SUPPRIMER" placeholderTextColor="#aaa" autoCapitalize="characters" />
                 <Action label="Confirmer la suppression définitive" disabled={busy || !deletePassword || deleteConfirmation !== 'SUPPRIMER'} onPress={()=>run(async()=>{
                   await api('/account/delete',{password:deletePassword,confirmation:deleteConfirmation});
-                  await setToken(null);
-                  const local = await loadPlayer(entitlements.accountId);
-                  await clearLocalPhotos(local?.garage || []);
-                  await clearLocalPlayer(entitlements.accountId);
-                  onSessionEnded?.();
-                  onDeleted?.();
-                  await onRefresh().catch(()=>{});
-                  setDeleting(false);setDeletePassword('');setMessage('Compte et données locales supprimés.');
+                  let incomplete=false;
+                  try {
+                    await setToken(null);
+                    const local=await loadPlayer(entitlements.accountId);
+                    await clearLocalPhotos(local?.garage||[]);
+                  } catch { incomplete=true; }
+                  try {await clearLocalPlayer(entitlements.accountId)} catch {incomplete=true}
+                  setDeleting(false);setDeletePassword('');
+                  onSessionEnded?.();onDeleted?.();
+                  if(incomplete)Alert.alert("Compte supprimé","Effacement local incomplet. Efface les données de l’application dans les réglages Android.");
                 })} />
                 <Action label="Annuler" secondary disabled={busy} onPress={()=>{setDeleting(false);setDeletePassword('');setDeleteConfirmation('');}} />
               </View>}

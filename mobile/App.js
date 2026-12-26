@@ -66,7 +66,7 @@ const { width: W } = Dimensions.get("window");
 
 // La clé IA reste sur le serveur ; les quotas y sont vérifiés.
 async function recognizeCar(base64, mediaType = "image/jpeg") {
-  return api("/recognize", { base64, mediaType });
+  return api("/recognize", { base64, mediaType, review:"masked-v09" });
 }
 
 /* ══════════════════════════════════════════════════
@@ -596,6 +596,9 @@ function ScannerScreen({ garage,
   const [cameraKey, setCameraKey] = useState(0);
   const [phase, setPhase] = useState("camera");
   const [capturedUri, setUri] = useState(null);
+  const mounted = useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[])
+  useEffect(()=>()=>{if(capturedUri?.startsWith("file:")) Files.deleteAsync(capturedUri,{idempotent:true}).catch(()=>{})},[capturedUri])
   const [result, setResult] = useState(null);
   const [errMsg, setErrMsg] = useState("");
   const cameraRef = useRef(null);
@@ -662,6 +665,7 @@ function ScannerScreen({ garage,
       temporary.push(resized.uri)
       if(Platform.OS!=="android")throw Error("Protection disponible sur Android uniquement.")
       const masked=await requireNativeModule("CarPrivacy").mask(resized.uri)
+      if(!mounted.current){await Files.deleteAsync(masked,{idempotent:true});return}
       setUri(masked)
       setPhase("privacy")
     } catch {
@@ -936,7 +940,7 @@ function ScannerScreen({ garage,
         <Review car={result} garage={garage} cancel={reset} save={async (next,changed,dup)=>{
          try{
           const card=changed?{id:next.id,scannedAt:next.scannedAt,count:1,make:next.make,model:next.model,year:next.year,category:'Fiche corrigée',rarity:RARITIES.COMMON,corrected:true}:next
-          const imageUri=dup?.imageUri||!next.imageUri?null:Platform.OS==='web'?next.imageUri:await keepPhoto(next.imageUri,'').catch(()=>next.imageUri)
+          const imageUri=dup?.imageUri||!next.imageUri?null:Platform.OS==='web'?next.imageUri:await keepPhoto(next.imageUri,'')
           await onCarFound({...card,imageUri})
           reset()
          }catch{Alert.alert('Enregistrement impossible','Vérifie le stockage disponible.')}
@@ -2035,9 +2039,10 @@ function AppInner() {
 
   const persist = async (updated) => {
     if (!accountRef.current || updated.accountId !== accountRef.current) return false;
+    await savePlayer(updated);
+    if(accountRef.current!==updated.accountId)return false;
     playerRef.current = updated;
     setPlayer(updated);
-    await savePlayer(updated);
   };
 
   const createPlayer = async ({ name, avatar }) => {

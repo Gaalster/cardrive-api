@@ -237,7 +237,7 @@ test("API: authentification, photo ratée non débitée, débit réussi, déconn
     });
   try {
     assert.equal((await request("/me", null, "fake")).status, 401);
-    for (const route of ["/checkout", "/portal", "/webhooks/stripe"])
+    for (const route of ["/checkout", "/portal", "/webhooks/stripe","/play","/ads/ticket"])
       assert.equal((await request(route, {})).status, 503);
     assert.equal(
       (await request("/recognize", { base64: "photo" })).status,
@@ -245,6 +245,8 @@ test("API: authentification, photo ratée non débitée, débit réussi, déconn
     );
     assert.equal(store.entitlements(id).remaining, 5);
     failRecognition = false;
+    process.env.REQUIRE_MASKED_REVIEW="true";
+    try {assert.equal((await request("/recognize",{base64:"photo"})).status,426);assert.equal(store.entitlements(id).remaining,5)}finally{delete process.env.REQUIRE_MASKED_REVIEW}
     const r = await request("/recognize", {
       base64: "photo",
       isPremium: true,

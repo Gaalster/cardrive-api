@@ -77,7 +77,7 @@ export function createApplication({
         return res.end();
       }
       const path = new URL(req.url, "http://localhost").pathname;
-      if (["/play","/checkout","/portal"].includes(path)) throw fail(503,"Transactions suspendues.");
+      if (["/play","/checkout","/portal","/ads/ticket"].includes(path)) throw fail(503,"Transactions suspendues.");
       if (req.method === "GET" && ['/support','/delete-account','/account-tools.js','/support-admin','/support-admin.js'].includes(path)) {
         res.writeHead(200, {'Content-Type':path.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8', 'Referrer-Policy':'no-referrer', 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
         return res.end(path === '/support-admin.js' ? adminScript : path === '/support-admin' ? adminPortal : path.endsWith('.js') ? portalScript : privacyPortal);
@@ -223,6 +223,8 @@ export function createApplication({
       if (req.method === "POST" && path === "/portal")
         return send(200, await billing.portal(id));
       if (req.method === "POST" && path === "/recognize") {
+        if(process.env.REQUIRE_MASKED_REVIEW==="true" && body?.review!=="masked-v09")
+          throw fail(426,"Mets à jour CarDrive pour vérifier les photos avant envoi.");
         rateLimit(`scan:${id}`, 20, 60000);
         const result = await locked(`scan:${id}`, async () => {
           await billing.syncPremium(id);
