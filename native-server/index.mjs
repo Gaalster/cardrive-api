@@ -1,3 +1,4 @@
+import {play} from './play.mjs';
 import {backup,recover} from './v04.mjs';
 import {createSupabaseStore} from "./supabase-store.mjs";
 import {createPrivacy, privacyPortal, portalScript, adminPortal, adminScript} from "./privacy.mjs";
@@ -166,6 +167,7 @@ export function createApplication({
       }
       const token = req.headers.authorization?.replace(/^Bearer /, "") || "";
       const id = await store.authenticate(token);
+      if(path==='/play' && req.method==='POST'){rateLimit('play:'+id,25,60000);return send(200,await play(store,id,body));}
       if(path==='/club' && req.method==='POST' && store.rpc){
         rateLimit('club:'+id,40,60000);
         const {action,cards,badge,target}=body||{};

@@ -18,8 +18,8 @@ import {
 } from "react-native";
 import { api, setToken } from "./api";
 
-const ALLOW_NATIVE = process.env.EXPO_PUBLIC_ENABLE_NATIVE_CHECKOUT === "true";
-const checkoutAllowed = DEMO_MODE || Platform.OS === "web" || ALLOW_NATIVE;
+const PlayTest=Platform.OS==='android' && !DEMO_MODE && process.env.EXPO_PUBLIC_PLAY_TEST==='true' ? require('./PlayTest').PlayTest : null;
+const checkoutAllowed = DEMO_MODE || Platform.OS === "web";
 const money = (product) =>
   new Intl.NumberFormat("fr-FR", {
     style: "currency",
@@ -267,7 +267,8 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
       {accountOnly && <Action label="Contacter le support" secondary onPress={()=>Linking.openURL("https://cardrive-native.onrender.com/support").catch(()=>setMessage("Impossible d’ouvrir le support."))} />}
       <Action label="Confidentialité" secondary onPress={()=>Linking.openURL('https://cardrive.kiki2823.chatgpt.site/confidentialite.html').catch(()=>setMessage('Impossible d’ouvrir la page.'))} />
       {!accountOnly && <>
-      {!checkoutAllowed && (
+      {PlayTest && connected && <PlayTest refresh={onRefresh}/> }
+      {!checkoutAllowed && !PlayTest && (
         <Text style={styles.message}>
           Les achats dans cette version mobile ne sont pas encore disponibles.
         </Text>
