@@ -166,6 +166,16 @@ export function createApplication({
       }
       const token = req.headers.authorization?.replace(/^Bearer /, "") || "";
       const id = await store.authenticate(token);
+      if(path==='/club' && req.method==='POST' && store.rpc){
+        rateLimit('club:'+id,40,60000);
+        const {action,cards,badge,target}=body||{};
+        const payload={id};
+        if(action==='share' && Array.isArray(cards) && cards.length<=92 && cards.every(n=>Number.isInteger(n)&&n>=0&&n<92)) payload.cards=[...new Set(cards)];
+        else if(action==='badge' && ['🏁','🏎️','⚡','🔥','🏆'].includes(badge)) payload.badge=badge;
+        else if(action==='compare' && typeof target==='string' && target.length===36) payload.target=target;
+        else if(!['state','hide'].includes(action)) throw fail(400,'Option de club invalide.');
+        return send(200,await store.rpc(action,payload,'cardrive_club'));
+      }
       if(path==='/duel'&&req.method==='POST'&&store.rpc){
         rateLimit('duel:'+id,40,60000);
         if(!['state','invite','accept','cancel'].includes(body.action)||typeof body.target!=='string'||body.target.length>40)throw fail(400,'Défi invalide.');

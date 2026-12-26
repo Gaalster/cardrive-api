@@ -32,12 +32,14 @@ test("Duel: mutual consent, counters and block", async () => {
         "utf8",
       ),
     );
+    await db.exec(await readFile(new URL('./supabase/migrations/20261226070000_club.sql',import.meta.url),'utf8'));
     for (const role of ["anon", "authenticated"]) {
       await db.exec("SET ROLE " + role);
       await assert.rejects(
         db.query("SELECT public.cardrive_community('state','{}')"),
         /permission denied/,
       );
+      await assert.rejects(db.query("select public.cardrive_club('state','{}')"),/permission denied/);
       await db.exec("RESET ROLE");
     }
     await db.exec(
@@ -81,7 +83,22 @@ test("Duel: mutual consent, counters and block", async () => {
       "update cardrive_private.community_profiles set scans=7 where account_id='b'",
     );
     assert.equal((await duel("state", "a", b.me.id)).other, 5);
+    const club=async(op,p)=>(await db.query('select public.cardrive_club($1,$2) d',[op,JSON.stringify(p)])).rows[0].d;
+    const compare=()=>club('compare',{id:'a',target:b.me.id});
+    assert.equal((await compare()).cards,null);
+    await club('share',{id:'b',cards:[2,4]});
+    assert.deepEqual((await compare()).cards,[2,4]);
+    const state=await club('state',{id:'a'});
+    assert.equal(state.leaders[0].score,7);
+    assert.doesNotMatch(JSON.stringify(state),/cards|email|account_id/);
+    await db.exec("update cardrive_private.community_profiles set season='2020-01' where account_id='b'");
+    assert.equal((await club('state',{id:'b'})).score,0);
+    await db.exec("update cardrive_private.community_profiles set scans=scans+1 where account_id='b'");
+    assert.equal((await club('state',{id:'b'})).score,1);
+    await club('hide',{id:'b'});
+    assert.equal((await compare()).cards,null);
     await rpc("block", { id: "a", target: b.me.id });
+    await assert.rejects(compare());assert.equal((await club('state',{id:'a'})).leaders.length,0);
     await assert.rejects(duel("state", "b", a.me.id));
   } finally {
     await db.close();
