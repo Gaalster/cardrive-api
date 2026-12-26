@@ -4,7 +4,13 @@ plugins {
 }
 group = 'cardrive.privacy'
 version = '1.0.0'
-android { namespace 'cardrive.privacy' }
+android {
+ namespace 'cardrive.privacy'
+ defaultConfig {
+  versionCode 1
+  versionName "1.0.0"
+ }
+}
 dependencies {
  implementation 'com.google.mlkit:face-detection:16.1.7'
  implementation 'com.google.mlkit:text-recognition:16.0.1'
