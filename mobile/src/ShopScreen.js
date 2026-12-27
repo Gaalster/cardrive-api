@@ -34,6 +34,7 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [recovering, setRecovering] = useState(false);
   const [password, setPassword] = useState("");
   const [register, setRegister] = useState(initialMode === "register");
   const lock = useRef(false);
@@ -226,26 +227,28 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
             <TextInput
               style={styles.input}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={v=>{setEmail(v);setMessage("")}}
+              editable={recovering !== 2}
               placeholder="Adresse e-mail"
               placeholderTextColor="#85859c"
               autoCapitalize="none"
               keyboardType="email-address"
               autoComplete="email"
             />
-            <TextInput
+            {!recovering && <TextInput
               style={styles.input}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={v=>{setPassword(v);setMessage("")}}
               placeholder="Mot de passe (12 caractères minimum)"
               placeholderTextColor="#85859c"
               secureTextEntry
               autoCapitalize="none"
               autoComplete={register ? "new-password" : "current-password"}
-            />
+            />}
             <Text style={styles.text}>Ton e-mail identifie ton compte. Le serveur conserve une empreinte de ton mot de passe.</Text>
             <Text accessibilityRole="link" style={{color:'#F4C95D',paddingVertical:12}} onPress={()=>Linking.openURL('https://cardrive.kiki2823.chatgpt.site/confidentialite.html')}>Politique de confidentialité</Text>
-            {!register&&!DEMO_MODE&&<Recovery email={email} clear={()=>setPassword('')}/>}
+            {!register&&!DEMO_MODE&&<Recovery email={email} disabled={busy} onActive={setRecovering} clear={()=>{setPassword('');setMessage('')}}/>}
+            {!recovering && <>
             <Action
               label={register ? "Créer mon compte" : "Me connecter"}
               disabled={busy || !email || password.length < 12}
@@ -255,8 +258,9 @@ export function ShopScreen({ player, restore, entitlements, onRefresh, initialMo
               label={register ? "J’ai déjà un compte" : "Créer un compte"}
               secondary
               disabled={busy}
-              onPress={() => {setPassword("");setRegister(!register)}}
+              onPress={() => {setPassword("");setMessage("");setRegister(!register)}}
             />
+            </>}
           </>
         )}
       </View>
