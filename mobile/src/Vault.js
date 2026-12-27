@@ -22,13 +22,19 @@ function Button({ title, onPress, busy }) {
     </TouchableOpacity>
   );
 }
-export function Recovery({ email, clear }) {
+export function Recovery({ email, clear, onActive, disabled }) {
   const [step, set] = useState(0),
     [code, c] = useState(""),
     [password, p] = useState(""),
+    [confirmation, confirm] = useState(""),
     [msg, m] = useState(""),
     [busy, b] = useState(false);
   async function run() {
+    if (step === 2 && confirmation !== password) {
+      m("Les deux mots de passe sont différents.");
+      return;
+    }
+    onActive?.(2);
     b(true);
     try {
       await api(
@@ -38,6 +44,8 @@ export function Recovery({ email, clear }) {
       clear();
       c("");
       p("");
+      confirm("");
+      onActive?.(step === 1 ? 2 : false);
       m(
         step === 1
           ? "Si ce compte existe, colle ici le code envoyé par e-mail (15 min)."
@@ -45,6 +53,7 @@ export function Recovery({ email, clear }) {
       );
       set(step === 1 ? 2 : 0);
     } catch (e) {
+      onActive?.(step);
       m(e.status === 404 ? "Code invalide ou expiré." : e.message);
     } finally {
       b(false);
@@ -54,9 +63,11 @@ export function Recovery({ email, clear }) {
     <View style={panel}>
       <Button
         title={step ? "Annuler" : "Mot de passe oublié ?"}
-        busy={busy}
+        busy={busy || disabled}
         onPress={() => {
           clear();
+          onActive?.(step ? false : 1);
+          confirm("");
           set(step ? 0 : 1);
           m("");
           p("");
@@ -86,6 +97,7 @@ export function Recovery({ email, clear }) {
           {[
             [code, c, "Code reçu"],
             [password, p, "Nouveau mot de passe (12 à 128 caractères)"],
+            [confirmation, confirm, "Confirmer le nouveau mot de passe"],
           ].map(([value, change, label]) => (
             <TextInput
               key={label}
@@ -94,6 +106,7 @@ export function Recovery({ email, clear }) {
               placeholderTextColor={C.muted}
               style={{ ...body, padding: 12, backgroundColor: C.bg }}
               secureTextEntry
+              autoComplete={change === c ? "off" : "new-password"}
               autoCapitalize="none"
               autoCorrect={false}
               value={value}
