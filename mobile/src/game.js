@@ -1,11 +1,11 @@
 export const C = {
-  bg: "#090C10",
-  surface: "#10151B",
-  card: "#151B22",
-  border: "#303943",
-  text: "#f0f0f8",
-  muted: "#ADB7C3",
-  accent: "#F4C95D",
+  bg: "#0C0B0B",
+  surface: "#151311",
+  card: "#1D1A17",
+  border: "#493D2C",
+  text: "#FFF9EE",
+  muted: "#C9BEAC",
+  accent: "#F6CE75",
 };
 
 /* ══════════════════════════════════════════════════
