@@ -6,7 +6,7 @@ import {dailyReward} from './src/series.mjs'
 import {Review,Reveal,Journal} from './src/Collection'
 import {add,key as modelKey} from './src/collection.mjs'
 import {clearLocalPhotos} from './src/photos'
-import { HomeScreen, LineIcon } from "./src/PremiumUI";
+import { HomeScreen, LineIcon, Foil } from "./src/PremiumUI";
 import { keepPhoto } from "./src/photos";
 import { DEMO_MODE } from "./src/config";
 /**
@@ -173,7 +173,7 @@ function CarCard({ car, onPress, size = "sm" }) {
         overflow: "hidden",
         backgroundColor: C.card,
         borderWidth: 1,
-        borderColor: r.color + "30",
+        borderColor: r.color,
         marginBottom: 4,
       }}
     >
@@ -194,7 +194,7 @@ function CarCard({ car, onPress, size = "sm" }) {
         ) : (
           <Text style={{ fontSize: size === "lg" ? 56 : 36 }}>🚗</Text>
         )}
-        {r.stars>=3&&<View pointerEvents="none" style={{position:"absolute",right:0,bottom:0,flexDirection:"row"}}>{["#5ceaff","#e6aaff","#fff3a7"].map(color=><View key={color} style={{width:10,height:22,transform:[{skewX:"-20deg"}],backgroundColor:color}}/>)}</View>}
+        <Foil rarity={r}/>
         {dup && (
           <View
             style={{
@@ -2151,22 +2151,10 @@ function AppInner() {
   const score = totalScore(player);
 
   const TABS = [
-    { id: "home", icon: "⌂", label: "Accueil" },
-    { id: "scan", icon: "📷", label: "Scanner" },
-    {
-      id: "garage",
-      icon: "🏎️",
-      label: "Garage",
-      badge: (player.garage || []).length,
-    },
-    { id: "challenge", icon: "🎯", label: "Défis" },
-    { id: "shop", icon: "🛍️", label: "Shop" },
-    {
-      id: "social",
-      icon: "🏆",
-      label: "Social",
-      badge: (player?.friendRequests || []).length || undefined,
-    },
+    {id:'home',label:'Accueil'},
+    {id:'garage',label:'Garage',badge:player.garage.length},
+    {id:'social',label:'Club',badge:player.friendRequests?.length},
+    {id:'account',label:'Profil'}
   ];
 
   return (
@@ -2195,39 +2183,10 @@ function AppInner() {
             paddingVertical: 12,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            
-            <Text
-              style={{
-                fontSize: 18,
-                fontWeight: "900",
-                color: C.accent,
-                letterSpacing: 1,
-                marginRight: 8,
-              }}
-            >
-              CarDrive
-            </Text>
-            <View
-              style={{
-                backgroundColor: C.accent,
-                borderRadius: 5,
-                paddingHorizontal: 5,
-                paddingVertical: 2,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 8,
-                  fontWeight: "900",
-                  color: "#000",
-                  letterSpacing: 1,
-                }}
-              >
-                TCG
-              </Text>
-            </View>
-          </View>
+          <TouchableOpacity onPress={()=>setTab('home')} accessibilityLabel="Accueil" style={{flex:1}}>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={{color:C.text,fontWeight:'900',fontStyle:'italic',fontSize:24}}>CarDrive <Text style={{color:C.accent}}>TCG ///</Text></Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityLabel="Défis" onPress={()=>setTab('challenge')} style={{padding:11}}><LineIcon name="challenge" color={C.accent}/></TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Ouvrir mon compte" onPress={() => setTab("account")} style={{flexDirection:"row",alignItems:"center",gap:12,minHeight:44}}>
             <Text style={{color:C.accent,fontWeight:"700"}}>{score.toLocaleString("fr-FR")} pts</Text>
             <LineIcon name="account" color={tab === "account" ? C.accent : C.text} />
@@ -2266,7 +2225,7 @@ function AppInner() {
       </Modal>
       {/* Screens */}
       <View style={{ flex: 1 }}>
-        {tab === "home" && <HomeScreen player={player} entitlements={entitlements} connected={accountState === "connected" || DEMO_MODE} onScan={() => setTab("scan")} onAccount={() => setTab("account")} onGarage={() => setTab("garage")} renderCard={(car) => <CarCard car={car} size="lg" onPress={() => setTab("garage")} />} />}
+        {tab === "home" && <HomeScreen player={player} entitlements={entitlements} connected={accountState === "connected" || DEMO_MODE} onScan={() => setTab("scan")} onAccount={() => setTab("account")} onGarage={() => setTab("garage")} onFeature={featuredId=>persist({...player,featuredId}).catch(()=>Alert.alert("Sélection non enregistrée"))} onChallenge={()=>setTab("challenge")} onShop={()=>setTab("shop")} />}
         {tab === "account" && <ShopScreen player={player} restore={async next=>{if(playerRef.current!==player && playerRef.current?.garage!==player.garage)throw Error("Garage modifié.");await savePlayer(next);if(accountRef.current===next.accountId){playerRef.current=next;setPlayer(next)}}} onSessionEnded={endSession} onDeleted={() => {setPlayer(null);setTab("home");}} key={authMode} accountOnly initialMode={authMode} entitlements={entitlements} onRefresh={refreshAccount} />}
 
         {tab === "scan" && !DEMO_MODE && accountState !== "connected" && (
@@ -2318,7 +2277,7 @@ function AppInner() {
         }}
       >
         {TABS.map((t) => {
-          const active = tab === t.id;
+          const active = tab === t.id || (t.id==='home' && ['scan','shop','challenge'].includes(tab));
           return (
             <TouchableOpacity
               key={t.id}
