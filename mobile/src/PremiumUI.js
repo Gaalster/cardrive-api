@@ -18,43 +18,56 @@ export function LineIcon({name, color = C.text, size = 24}) {
   return <View accessible={false} style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}><View style={{width:24,height:24,transform:[{scale:size/24}]}}>{shapes[name] || shapes.scan}</View></View>;
 }
 
-export function HomeScreen({player, entitlements, connected, onScan, onAccount, onGarage, renderCard}) {
-  const garage = [...(player.garage || [])].sort((a,b)=>b.scannedAt-a.scannedAt);
-  return <ScrollView style={s.page} contentContainerStyle={s.content}>
-    <Text style={s.greeting}>{connected ? `Bonjour ${player.name}` : 'Bienvenue dans CarDrive'}</Text>
-    <Text accessibilityRole="header" style={s.title}>Chaque voiture devient <Text style={{color:C.accent}}>une carte.</Text></Text>
-    {garage.length > 0 ? renderCard(garage[0]) : <View style={s.empty}>
-      <LineIcon name="garage" size={48} color={C.accent}/>
-      <Text style={s.heading}>Ton garage commence ici</Text>
-      <Text style={s.copy}>Photographie une voiture, découvre son identité et ajoute-la à ta collection.</Text>
-    </View>}
-    <TouchableOpacity accessibilityRole="button" onPress={connected ? onScan : onAccount} style={s.primary}>
-      <LineIcon name="scan" color={C.bg}/><Text style={s.primaryText}>{connected ? 'Scanner une voiture' : 'Créer un compte / Se connecter'}</Text>
-    </TouchableOpacity>
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Consulter mon compte et mes scans" onPress={onAccount} style={s.balance}>
-      <View style={{flex:1,gap:4}}><Text style={s.heading}>{connected ? entitlements.isPremium ? 'Scans illimités' : `${entitlements.remaining || 0} scans disponibles` : '5 scans gratuits par jour'}</Text>
-      <Text style={s.copy}>{connected ? `${entitlements.freeRemaining || 0}/5 gratuits aujourd’hui · ${entitlements.credits || 0} en réserve` : 'Un compte gratuit pour commencer'}</Text></View>
-      <Text style={{color:C.accent,fontSize:24}}>›</Text>
-    </TouchableOpacity>
-    {garage.length > 0 && <>
-      <TouchableOpacity accessibilityRole="button" onPress={onGarage} style={s.section}><Text style={s.heading}>Dernières découvertes</Text><Text style={{color:C.accent}}>Voir le garage ›</Text></TouchableOpacity>
-      {garage.slice(0,3).map(car=><TouchableOpacity key={car.id} accessibilityRole="button" onPress={onGarage} style={s.discovery}>
-        <View style={{width:4,alignSelf:'stretch',backgroundColor:car.rarity.color,borderRadius:2}}/>
-        {car.imageUri && <Image source={{uri:car.imageUri}} style={{width:60,height:48,borderRadius:8}}/>}
-        <View style={{flex:1}}><Text style={{color:C.text,fontWeight:'700',fontSize:15}}>{car.make} {car.model}</Text><Text style={s.copy}>{car.year}</Text></View><Text style={{color:C.muted}}>›</Text>
-      </TouchableOpacity>)}
-    </>}
-    <Text style={s.note}>Ton garage est conservé sur cet appareil.</Text>
-  </ScrollView>;
+import showroom from './showroom';
+import {totalScore} from './game';
+import {Platform} from 'react-native';
+
+const row={flexDirection:'row',alignItems:'center'};
+const title={color:C.text,fontFamily:Platform.OS==='ios'?'Georgia':'serif',fontStyle:'italic',textAlign:'center'};
+const gold={color:C.accent,fontWeight:'700'};
+export function Foil({rarity}) {
+  if(rarity.stars<3)return null;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{overflow:'hidden'}]}>
+    {['#66dcff','#c590fa','#ffe396','#fff','#80ffd9'].map((color,i)=>
+      <View key={color} style={{position:'absolute',height:'230%',width:5+i,top:'-65%',left:(16+i*5)+'%',transform:[{rotate:'36deg'}],backgroundColor:color,opacity:0.035*rarity.stars}}/>)}
+  </View>;
 }
-const s = StyleSheet.create({
-  page:{flex:1,backgroundColor:C.bg},content:{padding:20,paddingBottom:32,gap:16},
-  greeting:{color:C.muted,fontSize:15},title:{color:C.text,fontSize:32,fontWeight:'800',lineHeight:39,letterSpacing:-0.8},
-  heading:{color:C.text,fontSize:17,fontWeight:'700'},copy:{color:C.muted,fontSize:13,lineHeight:20},
-  empty:{padding:28,gap:16,backgroundColor:C.card,borderColor:C.border,borderWidth:1,borderRadius:20},
-  primary:{minHeight:56,padding:16,borderRadius:16,backgroundColor:C.accent,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12},primaryText:{color:C.bg,fontSize:16,fontWeight:'800',flexShrink:1},
-  balance:{padding:18,borderRadius:16,borderWidth:1,borderColor:C.border,backgroundColor:C.surface,flexDirection:'row',alignItems:'center',gap:12},
-  section:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:8,marginTop:12,minHeight:44},
-  discovery:{flexDirection:'row',gap:12,alignItems:'center',padding:14,borderRadius:12,backgroundColor:C.card},
-  note:{color:C.muted,fontSize:12,textAlign:'center',marginTop:8},
-});
+export function HomeScreen({player,entitlements,onScan,onAccount,onGarage,onFeature,onChallenge,onShop}){
+ const garage=[...player.garage].sort((a,b)=>b.scannedAt-a.scannedAt);
+ const hero=garage.find(c=>c.id===player.featuredId && c.imageUri);
+ const score=totalScore(player), level=Math.floor(score/1000)+1;
+ const {remaining=0,isPremium,freeRemaining=0,credits=0}=entitlements;
+ return <ScrollView style={{flex:1}} contentContainerStyle={{paddingBottom:26}}>
+   <TouchableOpacity onPress={onChallenge} accessibilityRole="button" style={[row,{paddingHorizontal:18,paddingVertical:12,gap:12}]}>
+     <Text style={{...title,color:C.accent,fontSize:23,width:44,lineHeight:42,borderRadius:22,borderWidth:1,borderColor:C.accent}}>{player.name.slice(0,1).toUpperCase()}</Text>
+     <View style={{flex:1,gap:8}}>
+       <View style={row}><Text numberOfLines={1} style={{color:C.text,flex:1,fontWeight:'700'}}>{player.name} · Niveau {level}</Text><Text style={{color:C.muted,fontSize:12}}>{score} / {level*1000} XP</Text></View>
+       <View style={{height:7,borderRadius:6,backgroundColor:C.border}}><View style={{height:7,borderRadius:6,backgroundColor:C.accent,width:(score%1000)/10+'%'}}/></View>
+     </View>
+   </TouchableOpacity>
+   <Image source={hero?{uri:hero.imageUri}:showroom} style={{width:'100%',aspectRatio:1.78}}/>
+   <Text style={[title,{fontSize:29,marginTop:10,paddingHorizontal:12}]}>{hero?hero.make+' '+hero.model:'Porsche 911 GT3'}</Text>
+   {hero&&<TouchableOpacity onPress={()=>onFeature(null)} style={{padding:10}}><Text style={[gold,{textAlign:'center'}]}>Revenir au showroom</Text></TouchableOpacity>}
+   <View style={{height:1,backgroundColor:'#836839',marginHorizontal:'25%',marginTop:10}}/>
+   <TouchableOpacity onPress={onAccount} style={{padding:14}}>
+     <Text style={{color:C.text,textAlign:'center',fontSize:16}}>{isPremium?'Scans illimités':freeRemaining+'/5 scans gratuits'+(credits?'  ·  +'+credits+' en réserve':'')}</Text>
+   </TouchableOpacity>
+   <TouchableOpacity accessibilityRole="button" onPress={isPremium||remaining>0?onScan:onShop} style={[row,{backgroundColor:C.accent,borderRadius:40,borderColor:'#fff2bf',borderWidth:1,marginHorizontal:18,minHeight:54,justifyContent:'center',gap:12}]}>
+     <LineIcon name="scan" color={C.bg}/><Text style={{color:C.bg,fontSize:18,fontWeight:'800'}}>{isPremium||remaining>0?'Scanner une voiture':'Voir mes scans'}</Text>
+   </TouchableOpacity>
+   <TouchableOpacity onPress={onGarage} style={[row,{padding:16,gap:14}]}>
+     <View style={rule}/><Text style={[title,{fontSize:23}]}>Mon garage ›</Text><View style={rule}/>
+   </TouchableOpacity>
+   {garage.length?<ScrollView horizontal contentContainerStyle={{paddingHorizontal:14,gap:9}}>
+    {garage.map(car=><TouchableOpacity key={car.id} accessibilityRole="button" onPress={()=>car.imageUri?onFeature(car.id):onGarage()} style={{width:114,borderWidth:2,borderRadius:12,borderColor:car.rarity.color,padding:3,backgroundColor:C.card,overflow:'hidden'}}>
+      <Text style={{textAlign:'center',color:car.rarity.color,letterSpacing:2,marginVertical:4}}>{'★'.repeat(car.rarity.stars)}</Text>
+      {car.imageUri?<Image source={{uri:car.imageUri}} style={{height:83,borderRadius:6}}/>:<View style={{height:83,alignItems:'center',justifyContent:'center'}}><LineIcon name="garage" color={C.accent}/></View>}
+      <Foil rarity={car.rarity}/>
+      <Text numberOfLines={2} style={{color:C.text,fontWeight:'800',fontStyle:'italic',textAlign:'center',fontSize:12,marginVertical:7}}>{car.make} {car.model}</Text>
+    </TouchableOpacity>)}
+   </ScrollView>:null}
+   <Text style={{textAlign:'center',color:C.muted,padding:16}}>{garage.some(c=>c.imageUri)?'Touche une photo pour la mettre à l’honneur.':garage.length?'Tes cartes sont dans le garage.':'Scanne ta première voiture pour créer ta collection.'}</Text>
+   <View style={[row,{justifyContent:'space-evenly'}]}>{[['challenge','Défis',onChallenge],['shop','Boutique',onShop]].map(([icon,label,action])=><TouchableOpacity key={icon} onPress={action} style={[row,{gap:8,padding:12}]}><LineIcon name={icon} color={C.accent}/><Text style={gold}>{label}</Text></TouchableOpacity>)}</View>
+ </ScrollView>;
+}
+const rule={flex:1,height:1,backgroundColor:'#806638'};
